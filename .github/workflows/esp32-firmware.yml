@@ -36,9 +36,9 @@ jobs:
           path: |
             ~/.platformio
             ~/.cache/pip
-          key: ${{ runner.os }}-pio-${{ hashFiles('esp32-bridges/firmware/platformio.ini') }}
+          key: ${{ runner.os }}-pio-v2-${{ hashFiles('esp32-bridges/firmware/platformio.ini') }}
           restore-keys: |
-            ${{ runner.os }}-pio-
+            ${{ runner.os }}-pio-v2-
 
       - name: Install PlatformIO
         run: pip install --upgrade platformio
@@ -69,21 +69,24 @@ jobs:
 
             # Create a single-file merged flashable image at offset 0x0 for Web Serial SLIP
             if [ -f "${BUILD_DIR}/bootloader.bin" ] && [ -f "${BUILD_DIR}/partitions.bin" ]; then
-              BOOT_APP0="${HOME}/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
-              MERGE_ARGS=(
-                --chip "$CHIP"
-                merge_bin
+              BOOT_APP0="$(find "${HOME}/.platformio/packages" -maxdepth 4 -path "*/framework-arduinoespressif32*/tools/partitions/boot_app0.bin" 2>/dev/null | head -n 1 || true)"
+              MERGE_COMMON=(
                 -o "${DIST_DIR}/${ENV_ID}-merged.bin"
                 "$BOOT_OFFSET" "${BUILD_DIR}/bootloader.bin"
                 0x8000 "${BUILD_DIR}/partitions.bin"
               )
-              if [ -f "$BOOT_APP0" ]; then
-                MERGE_ARGS+=(0xe000 "$BOOT_APP0")
+              if [ -n "$BOOT_APP0" ] && [ -f "$BOOT_APP0" ]; then
+                MERGE_COMMON+=(0xe000 "$BOOT_APP0")
               fi
-              MERGE_ARGS+=(0x10000 "${BUILD_DIR}/firmware.bin")
+              MERGE_COMMON+=(0x10000 "${BUILD_DIR}/firmware.bin")
 
-              if ! pio pkg exec -d esp32-bridges/firmware -e "$ENV_ID" -p tool-esptoolpy -- esptool.py "${MERGE_ARGS[@]}"; then
-                echo "Warning: esptool merge_bin skipped for ${ENV_ID}; individual .bin files remain available"
+              if pio pkg exec -p tool-esptoolpy -- esptool.py --chip "$CHIP" merge_bin "${MERGE_COMMON[@]}"; then
+                echo "Created ${DIST_DIR}/${ENV_ID}-merged.bin via tool-esptoolpy"
+              elif pio pkg exec -p tool-esptool -- esptool --chip "$CHIP" merge-bin "${MERGE_COMMON[@]}"; then
+                echo "Created ${DIST_DIR}/${ENV_ID}-merged.bin via tool-esptool"
+              else
+                echo "::error::esptool merge_bin failed for ${ENV_ID}"
+                exit 1
               fi
             fi
             echo "::endgroup::"

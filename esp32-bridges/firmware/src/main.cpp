@@ -44,7 +44,7 @@ static BluetoothSerial SerialBT;
 #endif
 #define BW_RCX_CARRIER_HZ 38000u
 #define BW_RCX_IDLE_FLUSH_MS 20u
-#if CONFIG_IDF_TARGET_ESP32C3
+#if defined(CONFIG_IDF_TARGET_ESP32C3) || (defined(SOC_UART_NUM) && (SOC_UART_NUM <= 2))
 static HardwareSerial &RcxUart = Serial1;
 #else
 static HardwareSerial &RcxUart = Serial2;
@@ -448,7 +448,7 @@ static void connect_classic_bt() {
     const char *target = g_bridge.target[0] ? g_bridge.target : BW_DEFAULT_HUB_NAME;
     bw_gatt_bridge_set_link_state(&g_bridge, BW_LINK_CONNECTING, 127);
     Serial.printf("[bw-bridge] Connecting Classic-BT SPP to '%s'...\n", target);
-    bool ok = SerialBT.connect(target);
+    bool ok = SerialBT.connect(String(target));
     if (ok) {
         bw_gatt_bridge_set_link_state(&g_bridge, BW_LINK_CONNECTED, -50);
         Serial.println("[bw-bridge] Classic-BT connected!");
