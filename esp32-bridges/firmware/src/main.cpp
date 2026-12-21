@@ -23,6 +23,8 @@ extern "C" {
 #include "bw_bridge_gatt.h"
 }
 
+static bw_gatt_bridge_t g_bridge;
+
 #if defined(BW_TARGET_EV3) || defined(BW_TARGET_NXT)
 #include <BluetoothSerial.h>
 static BluetoothSerial SerialBT;
@@ -188,14 +190,15 @@ static bool nrf24_send_xn297(uint8_t rf_ch, const uint8_t *addr,
 #define BW_NXT_BT_PIN "1234"
 #endif
 
-static bw_gatt_bridge_t g_bridge;
 static BLEServer *g_ble_server = nullptr;
 static BLECharacteristic *g_tx_char = nullptr;
 static BLECharacteristic *g_ctrl_char = nullptr;
 static volatile bool g_ble_connected = false;
 static volatile bool g_reconnect_requested = false;
+#if defined(BW_TARGET_EV3) || defined(BW_TARGET_NXT)
 static unsigned long g_last_reconnect_ms = 0;
 static unsigned long g_last_keepalive_ms = 0;
+#endif
 
 static bw_bridge_mode_t active_mode() {
 #if defined(BW_TARGET_EV3)
@@ -502,6 +505,7 @@ void setup() {
 
 void loop() {
     unsigned long now = millis();
+    (void)now;
 
 #if defined(BW_TARGET_EV3) || defined(BW_TARGET_NXT)
     if (g_reconnect_requested) {
